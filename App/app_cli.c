@@ -125,7 +125,7 @@ static void print_help(void) {
         "  help                   - show this help\r\n"
         "  status                 - show runtime outputs & comms status\r\n"
         "  info                   - show FW version, UID, config\r\n"
-        "  id <1..247>            - set node ID in RAM\r\n"
+        "  id <1..8>              - set node ID in RAM\r\n"
         "  set <ch 1..5> <out 1..2> <0|1> - set one output\r\n"
         "  pulse <ch 1..5> <out 1..2> <ms>- pulse one output\r\n"
         "  off                    - all outputs OFF\r\n"
@@ -202,10 +202,11 @@ static void execute_line(char *line) {
     } else if (strcmp(argv[0], "info") == 0) {
         print_info();
     } else if ((strcmp(argv[0], "id") == 0) && (argc == 2U) && parse_u32(argv[1], &a)) {
-        if (app_config_set_node_id((uint8_t)a, false) && (a <= AIRCTRL_ADDR_MAX)) {
+        if ((a >= AIRCTRL_ADDR_MIN) && (a <= AIRCTRL_ADDR_MAX) &&
+            app_config_set_node_id((uint8_t)a, false)) {
             cli_puts("OK (RAM). Run 'save' to persist.\r\n");
         } else {
-            cli_puts("ERR: id must be 1..247\r\n");
+            cli_puts("ERR: id must be 1..8\r\n");
         }
     } else if ((strcmp(argv[0], "set") == 0) && (argc == 4U) &&
                parse_u32(argv[1], &a) && parse_u32(argv[2], &b) && parse_u32(argv[3], &c)) {

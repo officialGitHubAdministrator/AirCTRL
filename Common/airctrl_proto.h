@@ -29,7 +29,7 @@ extern "C" {
 #define AIRCTRL_DEFAULT_BAUDRATE   500000UL
 
 #define AIRCTRL_ADDR_MIN           0x01U
-#define AIRCTRL_ADDR_MAX           247U
+#define AIRCTRL_ADDR_MAX           8U
 #define AIRCTRL_ADDR_BROADCAST     0xFFU
 
 #define AIRCTRL_FLAG_NO_ACK        0x01U

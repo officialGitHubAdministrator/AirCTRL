@@ -2,7 +2,7 @@
 
 - **物理层**：RS485 半双工（`THVD1450DR` / `CA-IF4820HD`），默认 `500000 bps`、`8N1`、无流控（硬件 DE 控制）。
 - **字节序**：所有多字节整型字段均为**小端序（Little-Endian）**。
-- **主机头文件**：主控端直接包含 [airctrl_proto.h](file:///E:/Desktop/27RC/AirCTRL/Common/airctrl_proto.h)（纯 C99 头文件，零外部依赖）。
+- **主机头文件**：主控端直接包含 [Common/airctrl_proto.h](Common/airctrl_proto.h)（纯 C99 头文件，零外部依赖）。
 
 ---
 
@@ -13,7 +13,7 @@
 | `0` | `SOF0` | 1B | 固定 `0xAA` |
 | `1` | `SOF1` | 1B | 固定 `0x55` |
 | `2` | `ver_flags` | 1B | 高 4 位：协议版本 `0x1`；低 4 位：`bit0 = NO_ACK`（单播写入免应答），`bit1 = IS_RESPONSE`（从机应答置 1） |
-| `3` | `node_id` | 1B | `1 ~ 247` 单播地址；`0xFF` 广播地址 |
+| `3` | `node_id` | 1B | `1 ~ 8` 单播地址；`0xFF` 广播地址 |
 | `4` | `cmd` | 1B | 指令码（若从机返回错误，则为 `cmd \| 0x80`） |
 | `5` | `len` | 1B | 载荷长度 `0 ~ 64` |
 | `6` | `payload` | `len` B | 载荷数据 |
@@ -66,7 +66,7 @@
 | `cmd` | 名称 | 请求载荷 | 应答载荷 | 说明 |
 | :--- | :--- | :--- | :--- | :--- |
 | `0x20` | `CMD_SET_CONFIG` | `save_flash(u8) + interlock_mask(u8) + timeout_ms(u16) + failsafe_mask(u16)` | `Status (16B)` | 配置 5 路互锁掩码（`bit0..4` 对应 `CH1..CH5`）、通信超时时间（`0` 为禁用）、超时安全输出掩码 |
-| `0x21` | `CMD_SET_ID` | `new_id(u8) + save_flash(u8)` | `Status (16B)` | 单播修改节点 ID（`1..247`），应答包使用新 `node_id` 返回 |
+| `0x21` | `CMD_SET_ID` | `new_id(u8) + save_flash(u8)` | `Status (16B)` | 单播修改节点 ID（`1..8`），应答包使用新 `node_id` 返回 |
 | `0x22` | `CMD_IDENTIFY` | `duration_ms(u16)` | `Status (16B)` | 让节点 `PB5` LED 快闪定位一段时间（`0` 停止） |
 | `0x23` | `CMD_CLEAR_FAULTS` | 无 | `Status (16B)` | 清零累计错误计数与历史超时标志 |
 

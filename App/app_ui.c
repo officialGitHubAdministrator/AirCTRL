@@ -15,7 +15,7 @@
 #define UI_LONG_PRESS_ENTER_MS   3000U
 #define UI_LONG_PRESS_SAVE_MS    2000U
 #define UI_EDIT_IDLE_TIMEOUT_MS  15000U
-#define UI_LOCAL_ID_MAX          16U
+#define UI_LOCAL_ID_MAX          AIRCTRL_ADDR_MAX
 #define UI_DEFAULT_CLAIM_EXIT_S  30U
 
 typedef enum {
@@ -157,12 +157,11 @@ static bool compute_led_state(bool comms_timed_out) {
         return ((g_led_phase_ms % 200U) < 100U);
     }
 
-    /* Normal RUN (DJI C610/C620 style): blink node_id times + pause */
+    /* Normal RUN (DJI C610/C620 style): blink node_id times (1..8) + pause */
     uint8_t id = app_config_get()->node_id;
-    if ((id >= 1U) && (id <= UI_LOCAL_ID_MAX)) {
+    if ((id >= AIRCTRL_ADDR_MIN) && (id <= UI_LOCAL_ID_MAX)) {
         return blink_count_pattern(g_led_phase_ms, id, 100U, 240U, 1000U);
     }
-    /* ID > 16: single long pulse every 1.4s */
     return ((g_led_phase_ms % 1400U) < 400U);
 }
 
@@ -226,7 +225,9 @@ void app_ui_start_identify(uint16_t duration_ms) {
 
 void app_ui_enter_claim_mode(uint16_t auto_exit_s) {
     uint16_t sec = (auto_exit_s == 0U) ? UI_DEFAULT_CLAIM_EXIT_S : auto_exit_s;
-    g_mode = UI_MODE_CLAIM_WAIT;
+    if (g_mode != UI_MODE_CLAIM_PENDING) {
+        g_mode = UI_MODE_CLAIM_WAIT;
+    }
     g_claim_remain_ms = (uint32_t)sec * 1000U;
     g_led_phase_ms = 0U;
 }

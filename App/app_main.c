@@ -24,6 +24,10 @@ static void init_sw3_button_gpio(void) {
 }
 
 static void init_iwdg_1s(void) {
+    /* Freeze IWDG counter while halted in SWD debugger */
+    __HAL_RCC_DBGMCU_CLK_ENABLE();
+    DBG->APBFZ1 |= DBG_APB_FZ1_DBG_IWDG_STOP;
+
     /* LSI ~32kHz / 32 = 1kHz; RLR=1000 => ~1.0s timeout */
     IWDG->KR = 0x0000CCCCUL; /* Start IWDG */
     IWDG->KR = 0x00005555UL; /* Enable register write access */
