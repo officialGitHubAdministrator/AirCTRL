@@ -80,7 +80,9 @@
 
 ---
 
-## 4. 动态状态包 (`Status`, 16 Bytes)
+## 4. 应答载荷字节定义
+
+### `Status` 动态状态包（16 Bytes）
 
 | 偏移 | 字段 | 类型 | 说明 |
 | :--- | :--- | :--- | :--- |
@@ -93,12 +95,48 @@
 | `10` | `timeout_cnt` | `uint16_t` | 累计进入超时保护的次数 |
 | `12` | `uptime_ms` | `uint32_t` | 节点上电运行毫秒数 |
 
+### `Info` 节点信息包（22 Bytes）
+
+| 偏移 | 字段 | 类型 | 说明 |
+| :--- | :--- | :--- | :--- |
+| `0` | `proto_ver` | `uint8_t` | 协议版本（`1`） |
+| `1` | `fw_major` | `uint8_t` | 固件主版本号 |
+| `2` | `fw_minor` | `uint8_t` | 固件次版本号 |
+| `3` | `node_id` | `uint8_t` | 当前节点 ID |
+| `4` | `interlock_mask` | `uint8_t` | 5 位通道互锁掩码（`bit0..4` 对应 `CH1..CH5`） |
+| `5` | `reserved` | `uint8_t` | 保留字节（固定 `0`） |
+| `6` | `timeout_ms` | `uint16_t` | 通信超时时间（ms，`0` 表示关闭） |
+| `8` | `failsafe_mask` | `uint16_t` | 超时安全输出掩码（`bit0..9`） |
+| `10` | `uid` | `uint8_t[12]` | STM32 出厂 96-bit 唯一 ID |
+
+### `UID Report` 上报包（13 Bytes，`0x31` / `0x33`）
+
+| 偏移 | 字段 | 类型 | 说明 |
+| :--- | :--- | :--- | :--- |
+| `0` | `uid` | `uint8_t[12]` | STM32 96-bit 唯一 ID |
+| `12` | `current_id` | `uint8_t` | 该节点当前生效的节点 ID |
+
+> 说明：`CMD_SCAN_UID (0x33)` 中若 `slot_count=0` 默认 `16`、`slot_ms=0` 默认 `4 ms`，节点按 `slot = crc16(uid, 12) % slot_count` 计算自身延时槽位。
+
+### 错误应答包（`cmd | 0x80`，2 Bytes）
+
+| 偏移 | 字段 | 类型 | 说明 |
+| :--- | :--- | :--- | :--- |
+| `0` | `orig_cmd` | `uint8_t` | 触发错误的原始指令码 |
+| `1` | `err_code` | `uint8_t` | `0x01=UNKNOWN_CMD`, `0x02=BAD_LEN`, `0x03=BAD_PARAM`, `0x04=FLASH_FAIL` |
+
 ---
 
 ## 5. 主机端 C 接入示例
 
 ```c
 #include "airctrl_proto.h"
+
+static airctrl_parser_t g_rx_parser;
+
+void example_init(void) {
+    airctrl_parser_init(&g_rx_parser);
+}
 
 void example_control_node1(void) {
     uint8_t tx_buf[AIRCTRL_MAX_FRAME_LEN];
@@ -118,5 +156,25 @@ void example_control_node1(void) {
     static size_t step = 0;
     n = airctrl_encode_waterfall_step(tx_buf, sizeof(tx_buf), node_ids, 3, step++, 200);
     rs485_send(tx_buf, n);
+}
+
+/* 在主机 485 接收回调/轮询中逐字节喂入解包 */
+void example_on_rx_bytes(const uint8_t *rx_data, size_t rx_len) {
+    airctrl_frame_t frame;
+    for (size_t i = 0; i < rx_len; ++i) {
+        if (airctrl_parser_feed(&g_rx_parser, rx_data[i], &frame)) {
+            if ((frame.flags & AIRCTRL_FLAG_RESPONSE) == 0U) {
+                continue;
+            }
+            if ((frame.cmd & AIRCTRL_CMD_ERR_FLAG) != 0U) {
+                /* frame.payload[0]=orig_cmd, frame.payload[1]=err_code */
+                continue;
+            }
+            airctrl_status_t st;
+            if (airctrl_decode_status(&frame, &st)) {
+                /* 读取 st.actual_out_mask / st.fault_flags / st.uptime_ms 等 */
+            }
+        }
+    }
 }
 ```
